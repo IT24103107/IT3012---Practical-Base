@@ -9,6 +9,8 @@ class VisualGridHuntGame:
         self.width = width
         self.height = height
         self.agent_pos = [0, 0]  # Starting position (x, y)
+        # Agent's current facing direction used for partial observability
+        self.facing = 'Up'
 
         if custom_walls is not None:
             self.walls = set(custom_walls)
@@ -50,13 +52,28 @@ class VisualGridHuntGame:
         self.collision = False
 
     def get_percept(self) -> dict:
+        # Partial observability: don't reveal exact coordinates.
+        # Compute adjacent cell in the current facing direction and report
+        # whether there's a wall ahead and whether current cell has food.
+        ax, ay = self.agent_pos
+        ahead = (ax, ay)
+        if self.facing == 'Up':
+            ahead = (ax, min(self.height - 1, ay + 1))
+        elif self.facing == 'Down':
+            ahead = (ax, max(0, ay - 1))
+        elif self.facing == 'Left':
+            ahead = (max(0, ax - 1), ay)
+        elif self.facing == 'Right':
+            ahead = (min(self.width - 1, ax + 1), ay)
+
+        wall_ahead = ahead in self.walls or ahead == (ax, ay) and (ax < 0 or ay < 0)
+        food_here = tuple(self.agent_pos) in self.food_positions
+
         return {
-            'agent_pos': list(self.agent_pos),
-            'opponent_positions': [list(op) for op in self.opponents],
-            'smells_food': tuple(self.agent_pos) in self.food_positions,
-            # --- MODIFICATION: Step 2.2 Updating the Perception Subsystem ---
+            'agent_pos': tuple(self.agent_pos),
+            'wall_ahead': wall_ahead,
+            'food_here': food_here,
             'smells_toxin': tuple(self.agent_pos) in self.toxic_traps,
-            # ----------------------------------------------------------------
             'hit_wall': tuple(self.agent_pos) in self.walls,
             'collision': self.collision,
             'score': self.score,
@@ -66,6 +83,9 @@ class VisualGridHuntGame:
     def execute_action(self, action: str):
         self.steps += 1
         new_pos = list(self.agent_pos)
+        # Update facing based on the action taken (used by get_percept)
+        if action in ('Up', 'Down', 'Left', 'Right'):
+            self.facing = action
 
         if action == 'Up':
             new_pos[1] = min(self.height - 1, new_pos[1] + 1)

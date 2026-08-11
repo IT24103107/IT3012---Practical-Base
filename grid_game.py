@@ -9,6 +9,7 @@ class GridHuntGame:
         self.width = width
         self.height = height
         self.agent_pos = [0, 0]  # Starting position (x, y)
+        self.facing = 'Up'
 
         # Place a few random food pellets and obstacles (walls)
         # Use tuples so they are hashable and can be placed into sets
@@ -19,16 +20,28 @@ class GridHuntGame:
         self.steps = 0
 
     def get_percept(self, agent) -> dict:
+        ax, ay = self.agent_pos
+        ahead = (ax, min(self.height - 1, ay + 1))
+        if self.facing == 'Down':
+            ahead = (ax, max(0, ay - 1))
+        elif self.facing == 'Left':
+            ahead = (max(0, ax - 1), ay)
+        elif self.facing == 'Right':
+            ahead = (min(self.width - 1, ax + 1), ay)
+
+        wall_ahead = ahead in self.walls
         return {
             'agent_pos': list(self.agent_pos),
             'smells_food': tuple(self.agent_pos) in self.food_positions,
             'hit_wall': tuple(self.agent_pos) in self.walls,
+            'wall_ahead': wall_ahead,
             'score': self.score,
             'remaining_food': len(self.food_positions)
         }
 
     def execute_action(self, agent, action: str):
         self.steps += 1
+        self.facing = action
         new_pos = list(self.agent_pos)
 
         if action == 'Up':
